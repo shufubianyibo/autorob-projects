@@ -1,0 +1,10 @@
+[package]
+name = "project4-starter"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.85.1"
+
+[dependencies]
+serde_json = { version = "=1.0.151", features = ["float_roundtrip"] }
+# Course-supplied XML parser, vendored unmodified. You MAY use it or replace it.
+roxmltree = { path = "vendor/roxmltree", default-features = false, features = ["std"] }

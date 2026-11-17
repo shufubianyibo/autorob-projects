@@ -1,0 +1,113 @@
+<?xml version="1.0"?>
+<robot name="dual_arm_cleaner">
+  <!-- X forward, Y left, Z up; base origin is at floor level.
+       The arms retract beneath the chassis within its circular footprint.
+       Visual-only prototype: no collision, dynamics, or actuator model. -->
+  <link name="base_link"/>
+  <link name="chassis_link">
+    <visual>
+      <geometry><cylinder radius="0.15" length="0.06"/></geometry>
+      <material name="chassis_blue"><color rgba="0.15 0.35 0.65 1"/></material>
+    </visual>
+  </link>
+  <link name="left_arm_link">
+    <visual>
+      <geometry><box size="0.02 0.10 0.02"/></geometry>
+      <material name="left_orange"><color rgba="0.95 0.5 0.1 1"/></material>
+    </visual>
+  </link>
+  <link name="left_pusher_link">
+    <visual>
+      <geometry><box size="0.06 0.01 0.04"/></geometry>
+      <material name="left_orange"/>
+    </visual>
+  </link>
+  <link name="right_arm_link">
+    <visual>
+      <geometry><box size="0.02 0.10 0.02"/></geometry>
+      <material name="right_green"><color rgba="0.2 0.7 0.35 1"/></material>
+    </visual>
+  </link>
+  <link name="right_pusher_link">
+    <visual>
+      <geometry><box size="0.06 0.01 0.04"/></geometry>
+      <material name="right_green"/>
+    </visual>
+  </link>
+  <joint name="chassis_mount" type="fixed">
+    <parent link="base_link"/><child link="chassis_link"/>
+    <origin xyz="0 0 0.075"/>
+  </joint>
+  <joint name="left_extension" type="prismatic">
+    <parent link="base_link"/><child link="left_arm_link"/>
+    <origin xyz="0 0.075 0.025"/><axis xyz="0 1 0"/>
+    <limit lower="0" upper="0.10" effort="10" velocity="0.05"/>
+  </joint>
+  <joint name="left_pusher_mount" type="fixed">
+    <parent link="left_arm_link"/><child link="left_pusher_link"/>
+    <origin xyz="0 0.055 0"/>
+  </joint>
+  <joint name="right_extension" type="prismatic">
+    <parent link="base_link"/><child link="right_arm_link"/>
+    <origin xyz="0 -0.075 0.025"/><axis xyz="0 -1 0"/>
+    <limit lower="0" upper="0.10" effort="10" velocity="0.05"/>
+  </joint>
+  <joint name="right_pusher_mount" type="fixed">
+    <parent link="right_arm_link"/><child link="right_pusher_link"/>
+    <origin xyz="0 -0.055 0"/>
+  </joint>
+  <!-- Step supports: lift extends downward (-Z); slide extends forward (+X).
+       Zero is fully retracted. No contact or chassis-lifting physics is modeled. -->
+  <link name="left_lift_link">
+    <visual><geometry><box size="0.012 0.012 0.012"/></geometry></visual>
+  </link>
+  <link name="left_slide_link">
+    <visual>
+      <origin xyz="0 0 -0.010"/>
+      <geometry><box size="0.030 0.012 0.020"/></geometry>
+    </visual>
+  </link>
+  <link name="left_support_foot">
+    <visual><geometry><box size="0.030 0.025 0.008"/></geometry></visual>
+  </link>
+  <joint name="left_lift_joint" type="prismatic">
+    <parent link="base_link"/><child link="left_lift_link"/>
+    <origin xyz="0.07 0.06 0.035"/><axis xyz="0 0 -1"/>
+    <limit lower="0" upper="0.05" effort="20" velocity="0.02"/>
+  </joint>
+  <joint name="left_slide_joint" type="prismatic">
+    <parent link="left_lift_link"/><child link="left_slide_link"/>
+    <axis xyz="1 0 0"/>
+    <limit lower="0" upper="0.08" effort="20" velocity="0.04"/>
+  </joint>
+  <joint name="left_support_foot_mount" type="fixed">
+    <parent link="left_slide_link"/><child link="left_support_foot"/>
+    <origin xyz="0 0 -0.024"/>
+  </joint>
+  <link name="right_lift_link">
+    <visual><geometry><box size="0.012 0.012 0.012"/></geometry></visual>
+  </link>
+  <link name="right_slide_link">
+    <visual>
+      <origin xyz="0 0 -0.010"/>
+      <geometry><box size="0.030 0.012 0.020"/></geometry>
+    </visual>
+  </link>
+  <link name="right_support_foot">
+    <visual><geometry><box size="0.030 0.025 0.008"/></geometry></visual>
+  </link>
+  <joint name="right_lift_joint" type="prismatic">
+    <parent link="base_link"/><child link="right_lift_link"/>
+    <origin xyz="0.07 -0.06 0.035"/><axis xyz="0 0 -1"/>
+    <limit lower="0" upper="0.05" effort="20" velocity="0.02"/>
+  </joint>
+  <joint name="right_slide_joint" type="prismatic">
+    <parent link="right_lift_link"/><child link="right_slide_link"/>
+    <axis xyz="1 0 0"/>
+    <limit lower="0" upper="0.08" effort="20" velocity="0.04"/>
+  </joint>
+  <joint name="right_support_foot_mount" type="fixed">
+    <parent link="right_slide_link"/><child link="right_support_foot"/>
+    <origin xyz="0 0 -0.024"/>
+  </joint>
+</robot>

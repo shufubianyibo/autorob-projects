@@ -1,0 +1,34 @@
+[
+  {
+    "name": "project4-student-kit",
+    "source_files": 33,
+    "source_lines_including_scaffolding": 5092,
+    "origin": null,
+    "snapshot_commit": null,
+    "file_count": 689
+  },
+  {
+    "name": "astar_project",
+    "source_files": 31,
+    "source_lines_including_scaffolding": 4388,
+    "origin": null,
+    "snapshot_commit": null,
+    "file_count": 40
+  },
+  {
+    "name": "project3-student-kit",
+    "source_files": 64,
+    "source_lines_including_scaffolding": 5346,
+    "origin": null,
+    "snapshot_commit": null,
+    "file_count": 98
+  },
+  {
+    "name": "pendularm_project",
+    "source_files": 51,
+    "source_lines_including_scaffolding": 5767,
+    "origin": null,
+    "snapshot_commit": null,
+    "file_count": 68
+  }
+]
