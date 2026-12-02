@@ -1,0 +1,9 @@
+build
+tmp
+prompts
+agent-notes
+study_checks
+*.tar.gz
+**/__pycache__
+.venv*
+.git

@@ -1,5 +1,11 @@
 # Project 3 (Forward Kinematics) — student kit
 
+RX-200 support: [setup and control guide](docs/RX200.md). Run `make rx200`
+after installing the optional WebSocket dependency. The viewer accepts the
+robot host, port, namespace, and ROS version, displays measured joint feedback,
+and forwards explicitly enabled timed arm trajectories through rosbridge.
+The original `make run` and `make demo` workflows remain available.
+
 中文复习入口：[项目导读、可能的改错考点与测试写法](docs/中文复习与改错测试指南.md)。
 核心 C++ 源码、头文件及关键测试辅助代码中已补充中文设计说明。
 

@@ -31,12 +31,14 @@ function point(m,p){return [0,1,2].map(r=>m[r]*p[0]+m[4+r]*p[1]+m[8+r]*p[2]+m[12
 function draw(snapshot){
  ctx.fillStyle='#142131';ctx.fillRect(0,0,1280,720);
  const transforms=new Map((snapshot?.world?.transforms||[]).map(t=>[t.child_frame_id,t.matrix]));
- const phase=snapshot?.fsm?.current_state||'waiting';
+ const isArm=(snapshot?.description||'').includes('name="rx200"');
+ const phase=isArm?'RX-200 measured pose':snapshot?.fsm?.current_state||'waiting';
  ctx.fillStyle='#6ee1d1';ctx.font='14px system-ui';ctx.fillText('LIVE / WORLD TRANSFORMS',36,38);
- ctx.fillStyle='#edf3f8';ctx.font='bold 30px system-ui';ctx.fillText('Choreography: '+phase.replaceAll('_',' '),36,80);
+ ctx.fillStyle='#edf3f8';ctx.font='bold 30px system-ui';ctx.fillText((isArm?'':'Choreography: ')+phase.replaceAll('_',' '),36,80);
  const views=[{x:440,y:420,s:1100,label:'ISOMETRIC',project:([x,y,z])=>[(x-y)*.707, (x+y)*.38-z*.92],depth:([x,y,z])=>x+y+z},
  {x:1040,y:245,s:510,label:'TOP · SIDE PUSHERS',project:([x,y,z])=>[-y,-x],depth:([x,y,z])=>z},
  {x:1040,y:535,s:650,label:'SIDE · LIFT + SLIDE',project:([x,y,z])=>[x,-z],depth:([x,y,z])=>-y}];
+ if(isArm){views[0].s=700;views[1].label='TOP';views[2].label='SIDE';}
  for(const view of views){
   const project=p=>{const q=view.project(p);return [view.x+q[0]*view.s,view.y+q[1]*view.s];};
   ctx.strokeStyle='#293b4c';ctx.lineWidth=1;
@@ -55,7 +57,7 @@ async function update(){
  try{const response=await fetch('/api/snapshot');if(!response.ok)throw Error('bridge unavailable');const snapshot=await response.json();
   if(snapshot.description&&snapshot.description!==description){visuals=model(snapshot.visuals||[]);description=snapshot.description;}
   latest=snapshot;draw(snapshot);
-  document.querySelector('#connection').textContent=snapshot.connected&&snapshot.age<1?'Connected · live 10 Hz input':'Waiting for make demo on port 9095';
+  document.querySelector('#connection').textContent=snapshot.connected&&snapshot.age<1?'Connected · runtime transforms at 10 Hz':'Waiting for runtime on port 9095';
  }catch(error){document.querySelector('#connection').textContent='Viewer bridge disconnected';}
  setTimeout(update,75);
 }

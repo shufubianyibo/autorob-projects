@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Read-only TCP-to-HTTP snapshot bridge; never publishes robot inputs."""
+"""Snapshot viewer with an optional, explicitly connected RX200 adapter."""
 import json
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 import select
@@ -7,9 +7,12 @@ import threading
 import time
 import xml.etree.ElementTree as ET
 from demo import Connection, ROOT
+from rx200_bridge import Bridge
 
 lock = threading.Lock()
 state = {'description': None, 'world': None, 'fsm': None, 'received': 0, 'connected': False}
+bridge = Bridge()
+operations = threading.Lock()
 
 
 def visuals(xml):
@@ -76,6 +79,9 @@ class Handler(SimpleHTTPRequestHandler):
         super().__init__(*args, directory=str(ROOT/'viewer'), **kwargs)
 
     def do_GET(self):
+        if self.path == '/api/rx200':
+            self.json_reply(200, bridge.status())
+            return
         if self.path == '/api/snapshot':
             with lock:
                 payload = dict(state, age=time.time()-state['received'])
@@ -88,6 +94,45 @@ class Handler(SimpleHTTPRequestHandler):
             self.wfile.write(data)
         else:
             super().do_GET()
+
+    def json_reply(self, code, payload):
+        data = json.dumps(payload, allow_nan=False).encode()
+        self.send_response(code)
+        self.send_header('Content-Type', 'application/json')
+        self.send_header('Cache-Control', 'no-store')
+        self.send_header('Content-Length', str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
+    def do_POST(self):
+        # Only the local viewer may initiate hardware sessions or commands.
+        if (self.headers.get('Host') not in ('127.0.0.1:8001', 'localhost:8001') or
+            self.headers.get('Origin') not in ('http://127.0.0.1:8001', 'http://localhost:8001') or
+            self.headers.get('Content-Type') != 'application/json'):
+            self.json_reply(403, {'error': 'Use the local viewer with JSON requests'})
+            return
+        try:
+            length = int(self.headers.get('Content-Length', '0'))
+            if not 0 < length <= 65536:
+                raise ValueError('Invalid request size')
+            data = json.loads(self.rfile.read(length))
+            if not isinstance(data, dict):
+                raise ValueError('Request must be an object')
+            with operations:
+                if self.path == '/api/rx200/connect':
+                    bridge.connect(data)
+                elif self.path == '/api/rx200/disconnect':
+                    bridge.disconnect()
+                elif self.path == '/api/rx200/arm':
+                    bridge.arm(data['enabled'])
+                elif self.path == '/api/rx200/command':
+                    bridge.command(data)
+                else:
+                    self.json_reply(404, {'error': 'Unknown operation'})
+                    return
+            self.json_reply(200, bridge.status())
+        except (ValueError, KeyError, TypeError, AttributeError) as e:
+            self.json_reply(400, {'error': str(e)})
 
     def log_message(self, *_):
         pass
@@ -102,4 +147,5 @@ if __name__ == '__main__':
     except KeyboardInterrupt:
         pass
     finally:
+        bridge.disconnect()
         server.server_close()

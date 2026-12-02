@@ -1,4 +1,4 @@
-.PHONY: build run demo viewer clean test mutation-test test-grader
+.PHONY: build run demo viewer rx200 test-rx200 test-rx200-wire clean test mutation-test test-grader
 CXX ?= g++
 CXXFLAGS ?= -std=c++20 -O2 -Wall -Wextra -Wpedantic
 PYTHON ?= python3
@@ -25,5 +25,11 @@ demo: build
 	$(PYTHON) scripts/demo.py
 viewer:
 	$(PYTHON) scripts/viewer.py
+rx200:
+	PYTHON="$(PYTHON)" bash scripts/launch_rx200.bash
+test-rx200: build
+	$(PYTHON) -m unittest discover -s test_support -p test_rx200.py -v
+test-rx200-wire: build
+	$(PYTHON) test_support/rx200_wire_check.py
 clean:
 	rm -rf main build scripts/__pycache__ test_support/__pycache__ tests/__pycache__

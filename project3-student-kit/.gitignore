@@ -1,0 +1,6 @@
+/main
+/build/
+__pycache__/
+*.pyc
+/submission.tar.gz
+/.venv-rx200/

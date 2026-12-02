@@ -1,5 +1,22 @@
-<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Cleaner · live robot</title>
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Forward kinematics · live robot</title>
 <link rel="icon" href="data:,"><link rel="stylesheet" href="style.css">
-<body><main><header><div><p class="eyebrow">AUTOROB / PROJECT 3</p><h1>A small robot. Six moving joints.</h1><p>Live forward kinematics · dual-arm cleaner</p></div><a href="portfolio.html">Project story ↗</a></header>
-<canvas id="scene" width="1280" height="720" aria-label="Isometric live cleaning robot with top and side views"></canvas>
-<footer><span id="connection">Waiting for runtime…</span><span>Translucent body reveals the supports. Joint motion only; no contact physics.</span></footer></main><script src="app.js"></script></body></html>
+<body><main><header><div><p class="eyebrow">AUTOROB / PROJECT 3</p><h1>Live robot kinematics</h1><p>RX-200 arm · dual-arm cleaner</p></div><a href="portfolio.html">Project story ↗</a></header>
+<section class="robot-controls" aria-label="RX200 connection and control">
+<h2>Trossen RX-200</h2>
+<form id="rx-connect"><label>Robot host <input id="rx-host" required placeholder="192.168.1.100"></label>
+<label>Port <input id="rx-port" type="number" min="1" max="65535" value="9090" required></label>
+<label>Namespace <input id="rx-namespace" value="rx200" required></label>
+<label>ROS <select id="rx-ros"><option value="2">2 (Humble)</option><option value="1">1</option></select></label>
+<label><input id="rx-secure" type="checkbox"> TLS (wss)</label>
+<button type="submit">Connect RX-200</button><button type="button" id="rx-disconnect">Disconnect</button></form>
+<p id="rx-status" role="status">Disconnected · commands disabled</p>
+<p>Connect with <code>make run</code> active. Use the arm driver in position mode. Disconnect and Disable commands prevent new commands; an accepted trajectory may continue. Use the robot’s physical stop for an emergency.</p>
+<div id="rx-joints"></div>
+<label>Move duration (seconds) <input id="rx-duration" type="number" min="1" max="120" value="3" step="0.1"></label>
+<button id="rx-copy" type="button">Copy measured pose</button>
+<button id="rx-arm" type="button" disabled>Enable commands</button>
+<button id="rx-disable" type="button">Disable commands</button>
+<button id="rx-send" type="button" disabled>Send joint target</button>
+<p id="rx-result" role="status"></p></section>
+<canvas id="scene" width="1280" height="720" aria-label="Live robot isometric, top, and side views"></canvas>
+<footer><span id="connection">Waiting for runtime…</span><span>Joint kinematics · schematic geometry · no collision or contact simulation.</span></footer></main><script src="app.js"></script><script src="rx200.js"></script></body></html>

@@ -20,7 +20,7 @@ TARGETS := $(RUNTIME) $(MAP_PUBLISHER)
 DEPENDENCIES := $(RUNTIME_OBJECTS:.o=.d) $(MAP_OBJECT:.o=.d)
 
 .DEFAULT_GOAL := build
-.PHONY: build run map test test-mutations submission clean help
+.PHONY: build run map test test-exploration test-mutations submission clean help
 .SECONDARY: $(RUNTIME_OBJECTS) $(MAP_OBJECT)
 
 # Compiles the runtime and the external one-shot map client.
@@ -54,6 +54,9 @@ test:
 
 test-mutations:
 	@python3 local_tests/test_mutations.py
+
+test-exploration:
+	@python3 -m unittest discover -s local_tests -p 'test_mbot_explore.py' -v
 
 # Source-only archive; no runtime or build is started.
 submission:

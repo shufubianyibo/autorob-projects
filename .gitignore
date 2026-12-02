@@ -10,3 +10,8 @@ build/
 target/
 .venv*/
 node_modules/
+
+# Generated robotics outputs
+main
+output/
+*.jsonl

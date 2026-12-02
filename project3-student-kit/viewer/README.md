@@ -38,3 +38,9 @@ retains the observed timestamps, matrices and states for inspection. This is
 runtime-driven rendering, not a recording of desktop interactions. Browser
 appearance and playback are verified separately. Recording dependencies are
 not needed for normal viewing; Python 3 and a browser suffice, with no CDN.
+
+RX-200 hardware sessions use the optional controls described in
+[RX200 setup](../docs/RX200.md). The snapshot collector remains read-only;
+the separate RX200 adapter loads its model, forwards feedback, and sends
+explicitly enabled commands. `make rx200` starts the runtime and viewer without
+the cleaner's simulated servo/FSM.

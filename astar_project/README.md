@@ -129,3 +129,134 @@ The MBot tests use a local mock WebSocket server and the real C++ planner, inclu
 error/timeout cases and path publication. They do not drive hardware. The separate
 instructor requests for RX200 rosbridge support, robot descriptions, and a graphical
 FK frontend are not implemented by this MBot adapter.
+
+## Autonomous exploration with existing SLAM
+
+`scripts/mbot_explore.py` chooses scanning destinations automatically. It reads the
+robot's existing SLAM map and pose, detects free/unknown boundaries, evaluates
+reachable viewpoints with a 360-degree occlusion-aware sensor model, and calls
+our C++ `/plan_path` service. It executes short path segments and checks updated
+maps between and during segments. It does not implement or reset SLAM itself.
+
+Start SLAM on the robot, then `make run` on your computer. Use a dedicated runtime
+with no other map publishers. Supply **measured footprint radius plus clearance**
+and **usable sensor range**, both in meters. No assumed hardware dimensions are
+provided for exploration. For example, set shell variables to your measured values:
+
+```sh
+export MBOT_HOST=your-robot-ip
+# Set ROBOT_RADIUS_M and SENSOR_RANGE_M to your measured values first.
+.venv-mbot/bin/python scripts/mbot_explore.py \
+  --host "$MBOT_HOST" --robot-radius "$ROBOT_RADIUS_M" \
+  --sensor-range "$SENSOR_RANGE_M" --log exploration.jsonl
+```
+
+Without `--execute`, the program selects and plans one destination, prints the
+short path, and exits without publishing to the robot. No manually entered goal
+is needed. The current implementation assumes a centered 360-degree planar range
+sensor; limited-FOV cameras, sensor offsets and blind spots require a different
+sensor model before hardware use.
+
+The supplied Bridge specification says that zero velocity **may not cancel an
+active controller path**. Verify that behavior on the actual controller before
+using autonomous execution. Once verified, enable continuous exploration:
+
+```sh
+.venv-mbot/bin/python scripts/mbot_explore.py \
+  --host "$MBOT_HOST" --robot-radius "$ROBOT_RADIUS_M" \
+  --sensor-range "$SENSOR_RANGE_M" --execute --controller-stop-verified \
+  --log exploration.jsonl
+```
+
+The flag records your controller verification; it does not implement cancellation.
+On failure or interruption during motion, the client attempts a zero-velocity
+command. Network loss can prevent that command reaching the robot; this client
+cannot replace an onboard watchdog or collision protection. No hardware was moved
+while developing this feature.
+
+Defaults: 0.3 m segment distance, 20 s segment timeout, 600 s total duration,
+0.25 s polling, 0.5 s scanning wait, and three fresh stable no-frontier scans for
+completion. Arrival tolerance honors `--goal-tolerance` (default 0.03 m). A separate check
+requires distance reduction of at least the smaller of 2 cm and 20% of initial
+distance; a stationary robot cannot pass simply because tolerance is large.
+Already-near targets are skipped without claiming motion. Tolerance is independent
+of map resolution. Straight sections are compacted to endpoints;
+corners are preserved and all original dense path cells remain collision-checked.
+`segment_sent` and `segment_progress` events record target distance and tolerance
+to distinguish a stopped-short controller from a robot that never moved.
+Before sending, small pose changes during planning are allowed up to
+`--max-start-shift` (default 0.1 m) only when the entire cell rectangle connecting
+the fresh pose to the original path start has footprint clearance. This handles
+SLAM jitter across grid boundaries without clearing obstacles or accepting large
+pose jumps. The connector remains checked during execution; `start_revalidated`
+logs the old and new poses when the grid cell changes.
+`--strategy nearest` provides a baseline;
+`--strategy gain` ranks estimated new cells per travel distance plus a fixed
+0.25 m scan-cost equivalent. Estimates stop at the first unknown cell per ray;
+only actual SLAM observations update coverage. This does not guarantee a shortest
+whole-maze route.
+
+Map and pose must contain positive advancing `utime` timestamps. Backward timestamps,
+changed map geometry, stalled timestamps, invalid starting clearance and failed
+paths abort. Identical map contents are allowed if timestamps advance. The bridge
+has no session ID or localization confidence: resets that preserve geometry and
+monotonic timestamps, or pose jumps from loop closure, cannot all be identified
+reliably. Restart the client after resetting SLAM; do not reset mid-exploration.
+Map checks are performed at polling frequency, not as a real-time safety loop.
+
+Results distinguish `complete_observable_component`, `unresolved_frontiers`,
+`map_boundary`, `plan_only`, and errors/timeouts. Unknown outside enclosing walls
+can remain unknown. Blocked or exhausted candidates do not count as completion.
+A frontier with no new map information is excluded until the map changes; the
+cycle/time budgets bound repeated attempts. Logs contain decisions, poses, map
+timestamps, paths and results, but not full map snapshots. Mapping output remains
+in onboard SLAM; saving/exporting it uses the robot's existing facilities.
+
+Docker supports the same client through the `explore` subcommand:
+
+```sh
+bash launch_mbot_docker.bash explore --host "$MBOT_HOST" \
+  --robot-radius "$ROBOT_RADIUS_M" --sensor-range "$SENSOR_RANGE_M"
+```
+
+Run offline verification with no robot, Python dependencies or running planner:
+
+```sh
+make test-exploration
+python3 scripts/simulate_exploration.py --maze branches
+python3 scripts/simulate_exploration.py --maze loop
+```
+
+The simulator reveals hidden maze cells only through finite-range rays blocked by
+walls. It uses the same exploration selector and a BFS route on the partial map;
+real operation uses the existing C++ A*. The fixtures test coverage, not real SLAM
+noise or controller dynamics. On these fixtures both strategies observe all free
+cells; the gain strategy travels 2.7 m versus 3.2 m on the loop, and both travel
+2.5 m on the branching fixture. These small deterministic results are not a general
+performance claim. Global frontier-tour optimization is deferred.
+
+Implementation plan: `agent-notes/MBOT_EXPLORATION_IMPLEMENTATION.md`.
+Research design and references: `agent-notes/MBOT_EXPLORATION_DESIGN.md`.
+Algorithm references: [Yamauchi's frontier exploration](https://www.cs.cmu.edu/~motionplanning/papers/sbp_papers/integrated1/yamauchi_frontiers.pdf),
+[explore_lite](https://github.com/hrnr/m-explore), and
+[receding-horizon next-best-view planning](https://github.com/ethz-asl/nbvplanner).
+This implementation adapts the concepts without copying their source code.
+
+### Reducing stop-and-go exploration
+
+`--step-distance` controls the normal path prefix. Optional `--max-step-distance`
+extends it along the initial straight run through already observed, inflated free
+cells, ending at the next corner or the configured maximum. All original dense
+cells and the start connector are revalidated before and during movement. This
+uses mapped free space, not predicted visibility through unknown cells. It does
+not change the robot controller's velocity settings.
+
+For example, `--step-distance 0.15 --max-step-distance 0.4` permits longer straight
+segments while retaining short segments around turns. Use `--scan-wait 0.5` to
+reduce deliberate stationary waits only if SLAM updates adequately; restore a
+longer wait if mapping falls behind. Continue using calibrated footprint/range.
+
+Decision events report `acquire_s` and `selection_s`; path events report
+`planning_s`; progress events report map/pose acquisition time. These expose
+latency rather than assuming every delay is controller motion. One multi-source
+stand-off search replaces repeated overlapping searches for individual clusters.

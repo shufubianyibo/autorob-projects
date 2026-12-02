@@ -13,6 +13,8 @@ def main():
     files = [ROOT / name for name in ('Makefile', 'CMakeLists.txt', 'README.md',
              'Dockerfile.mbot', '.dockerignore', 'requirements-mbot.txt',
              'launch_mbot_docker.bash')]
+    files.extend(ROOT / 'agent-notes' / name for name in
+                 ('MBOT_EXPLORATION_DESIGN.md', 'MBOT_EXPLORATION_IMPLEMENTATION.md'))
     for folder in ('src', 'include', 'scripts', 'tests', 'local_tests'):
         for path in sorted((ROOT / folder).rglob('*')):
             if '__pycache__' in path.parts or path.name.startswith('.'):

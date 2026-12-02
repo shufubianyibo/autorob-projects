@@ -1,0 +1,49 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Robot collision · Pose inspector</title>
+<style>
+:root{font-family:ui-sans-serif,system-ui,sans-serif;background:#111b29;color:#ecf2f9;color-scheme:dark}*{box-sizing:border-box}body{margin:0}main{max-width:1200px;margin:auto;padding:25px 28px}.eyebrow{font-size:11px;color:#8bdbbd;letter-spacing:.16em;text-transform:uppercase}h1{font-size:32px;letter-spacing:-.035em;margin:8px 0}.subtitle{color:#a9bbce;font-size:13px;line-height:1.7;margin:0 0 19px}.layout{display:grid;grid-template-columns:minmax(0,1fr) 290px;gap:18px}.plot{min-width:0;background:#f3f7fc;border-radius:15px;padding:12px}canvas{width:100%;height:420px;display:block}aside{background:#1b2b40;border:1px solid #32465e;padding:20px;border-radius:15px}.status{display:inline-block;font-size:12px;font-weight:650;border-radius:20px;padding:7px 12px}.hit{background:#592c36;color:#ffb4ba}.clear{background:#164c3b;color:#a0efce}#link{font-size:21px;margin:11px 0 4px;font-weight:600}.small{color:#a9bbce;font-size:12px;line-height:1.6}.control{margin-top:18px}.row{display:flex;justify-content:space-between;gap:10px;font-size:12px}output{font-variant-numeric:tabular-nums;color:#a6dfce}input[type=range]{width:100%;accent-color:#9ee7c8;margin:8px 0 0}button,select{font:inherit;font-size:12px;border-radius:6px;border:1px solid #536a87;color:#edf5fc;background:#293c55;padding:8px;cursor:pointer}.buttons{display:flex;gap:7px;margin:18px 0}select{width:100%;margin-top:7px}.legend{display:flex;gap:18px;margin-top:15px;font-size:12px;color:#a9bbce}.dot{width:9px;height:9px;border-radius:50%;display:inline-block;margin-right:6px}.note{font-size:12px;color:#a9bbce;line-height:1.7;margin:17px 0 0}@media(max-width:760px){main{padding:20px 14px}.layout{grid-template-columns:1fr}canvas{height:340px}h1{font-size:27px}}
+</style></head><body><main>
+<div class="eyebrow">AutoRob / Motion Planning / Stage 2</div><h1>Robot collision, link by link.</h1>
+<p class="subtitle">Move the base and joints to inspect link boxes against a spherical obstacle. A detected link becomes a red wireframe.</p>
+<div class="layout"><section class="plot" aria-label="Three-dimensional robot and obstacle"><canvas id="canvas" role="img" aria-label="3D link bounding boxes with red wireframe on a detected collision"></canvas></section>
+<aside><span id="status" class="status"></span><div id="link"></div><div class="small" id="details"></div>
+<div class="control"><div class="row"><label for="base">Base X</label><output id="baseValue"></output></div><input id="base" type="range" min="0" max="8" value="4"></div>
+<div class="control"><div class="row"><label for="shoulder">Shoulder about Y</label><output id="shoulderValue"></output></div><input id="shoulder" type="range" min="0" max="12" value="6"></div>
+<div class="control"><div class="row"><label for="extension">Tool extension</label><output id="extensionValue"></output></div><input id="extension" type="range" min="0" max="4" value="0"></div>
+<div class="buttons"><button id="colliding">Colliding pose</button><button id="clear">Clear pose</button></div>
+<label class="small" for="view">Camera</label><select id="view"><option value="iso">Isometric</option><option value="top">Top (X–Z)</option><option value="front">Front (X–Y)</option></select>
+</aside></div>
+<div class="legend"><span><i class="dot" style="background:#447cca"></i>Link boxes</span><span><i class="dot" style="background:#dc3c52"></i>Detected link</span><span><i class="dot" style="background:#d99434"></i>Sphere obstacle</span></div>
+<p class="note" id="note"></p>
+</main><script>
+"use strict";const data=/*COLLISION_DATA*/null;if(!data)throw Error("Generate using the Rust collision3d example.");
+const $=id=>document.getElementById(id),canvas=$("canvas"),ctx=canvas.getContext("2d");
+$("note").textContent=`${data.frames.length} discrete poses evaluated by the Rust FK/collision core. The page only selects and draws recorded results; it performs no collision queries. Elbow is fixed at 0.35 rad for this gallery. Constructed boxes only; no robot mesh or course API is implied.`;
+const edges=[[0,1],[0,2],[0,4],[1,3],[1,5],[2,3],[2,6],[3,7],[4,5],[4,6],[5,7],[6,7]];
+function transform(m,p){return [0,1,2].map(r=>m[12+r]+m[r]*p[0]+m[4+r]*p[1]+m[8+r]*p[2])}
+function render(){
+ const bx=Number($("base").value),a=Number($("shoulder").value),e=Number($("extension").value),frame=data.frames[(bx*data.angles.length+a)*data.extensions.length+e],hit=frame.collision;
+ $("baseValue").textContent=data.xs[bx].toFixed(2);$("shoulderValue").textContent=(data.angles[a]*180/Math.PI).toFixed(0)+"°";$("extensionValue").textContent=data.extensions[e].toFixed(2);
+ $("status").textContent=hit===null?"No collision":"Collision detected";$("status").className="status "+(hit===null?"clear":"hit");$("link").textContent=hit===null?"All links clear":data.links[hit].name;$("details").textContent=hit===null?"No link box intersects the sphere.":"One detected link is highlighted in red.";
+ const rect=canvas.getBoundingClientRect(),ratio=window.devicePixelRatio||1,w=rect.width,h=rect.height;canvas.width=Math.round(w*ratio);canvas.height=Math.round(h*ratio);ctx.setTransform(ratio,0,0,ratio,0,0);ctx.fillStyle="#f3f7fc";ctx.fillRect(0,0,w,h);
+ const view=$("view").value;const project=p=>view==="top"?[p[0],-p[2]]:view==="front"?[p[0],-p[1]]:[0.86*(p[0]-p[2]),0.42*(p[0]+p[2])-p[1]];
+ const extent=[];for(const x of [-2.2,3.5])for(const y of [0,1.7])for(const z of [-2.5,2.5])extent.push(project([x,y,z]));
+ const lo=[0,1].map(i=>Math.min(...extent.map(p=>p[i]))),hi=[0,1].map(i=>Math.max(...extent.map(p=>p[i]))),scale=Math.min((w-55)/(hi[0]-lo[0]),(h-45)/(hi[1]-lo[1]));
+ const xy=p=>{const v=project(p);return [(w-(hi[0]-lo[0])*scale)/2+(v[0]-lo[0])*scale,(h-(hi[1]-lo[1])*scale)/2+(v[1]-lo[1])*scale]};
+ function line(a,b,color,width=1){ctx.beginPath();ctx.moveTo(...xy(a));ctx.lineTo(...xy(b));ctx.strokeStyle=color;ctx.lineWidth=width;ctx.stroke()}
+ const min=data.base_bounds.min,max=data.base_bounds.max;
+ for(let i=min[0];i<=max[0]+1e-8;i+=0.5)line([i,0,min[1]],[i,0,max[1]],"#dce5ef");
+ for(let i=min[1];i<=max[1]+1e-8;i+=0.5)line([min[0],0,i],[max[0],0,i],"#dce5ef");
+ const floor=[[min[0],0,min[1]],[max[0],0,min[1]],[max[0],0,max[1]],[min[0],0,max[1]]];for(let i=0;i<4;i++)line(floor[i],floor[(i+1)%4],"#a2b2c5",1.3);
+ for(const sphere of data.obstacles){for(let plane=0;plane<3;plane++){let previous=null;for(let i=0;i<=64;i++){let theta=2*Math.PI*i/64,p=[...sphere.center];p[plane]+=sphere.radius*Math.cos(theta);p[(plane+1)%3]+=sphere.radius*Math.sin(theta);if(previous)line(previous,p,"#c4882c",1.5);previous=p}}}
+ const items=data.links.map((link,i)=>{if(!link.bounds)return null;const corners=Array.from({length:8},(_,j)=>transform(frame.transforms[i],[0,1,2].map(axis=>(j&(1<<axis))?link.bounds.max[axis]:link.bounds.min[axis])));return {i,corners}}).filter(Boolean);
+ // Red link is drawn last so its wireframe remains visible through other boxes.
+ items.sort((a,b)=>(a.i===hit?1:0)-(b.i===hit?1:0));
+ for(const item of items){const color=item.i===hit?"#dc3c52":"#447cca",width=item.i===hit?3:1.6;for(const [a,b] of edges)line(item.corners[a],item.corners[b],color,width)}
+ const origin=[min[0],0,max[1]],axes=[[[min[0]+0.6,0,max[1]],"X"],[[min[0],0.6,max[1]],"Y"],[[min[0],0,max[1]-0.6],"−Z"]];ctx.font="11px system-ui";ctx.fillStyle="#4a6079";for(const [point,label] of axes){line(origin,point,"#70869e",1.5);const text=xy(point);ctx.fillText(label,text[0]+4,text[1]-3)}
+}
+for(const id of ["base","shoulder","extension"])$(id).addEventListener("input",render);$("view").addEventListener("change",render);
+$("colliding").onclick=()=>{$("base").value="4";$("shoulder").value="6";$("extension").value="0";render()};
+$("clear").onclick=()=>{$("base").value="4";$("shoulder").value="12";$("extension").value="0";render()};
+window.addEventListener("resize",render);render();
+</script></body></html>

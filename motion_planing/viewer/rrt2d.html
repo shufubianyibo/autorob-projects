@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>RRT-Connect · 2D planning trace</title>
+<style>
+:root{font-family:ui-sans-serif,system-ui,sans-serif;color:#e8eef6;background:#111b29;color-scheme:dark}
+*{box-sizing:border-box}body{margin:0}main{max-width:1180px;margin:0 auto;padding:38px 28px}
+.eyebrow{color:#84d7bd;font-size:12px;letter-spacing:.16em;text-transform:uppercase}h1{font-size:36px;letter-spacing:-.04em;margin:8px 0}
+.subtitle{color:#a8b8cd;margin:0 0 24px;font-size:14px;line-height:1.6}.layout{display:grid;grid-template-columns:minmax(0,1fr) 260px;gap:20px}
+.plot{background:#f5f8fc;border-radius:16px;padding:12px;min-width:0}canvas{display:block;width:100%;height:510px}
+aside{background:#1a293b;border:1px solid #304158;border-radius:16px;padding:22px}.tag{display:inline-block;color:#90edc9;background:#163f36;border-radius:20px;padding:6px 12px;font-size:12px}
+.metric{font-size:28px;font-weight:650;margin:24px 0 0}.label{font-size:12px;color:#a8b8cd;margin:3px 0 18px}.legend{display:flex;gap:8px;align-items:center;margin:12px 0;font-size:13px}.dot{width:10px;height:10px;border-radius:50%;display:inline-block}
+.controls{margin-top:20px;padding:18px 20px;background:#1a293b;border:1px solid #304158;border-radius:14px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+button,select{border:1px solid #52657c;border-radius:7px;background:#24364d;color:#f2f6fb;padding:9px 13px;font:inherit;font-size:13px;cursor:pointer}button:hover{background:#344d6c}button:disabled{opacity:.4;cursor:default}
+#replay{background:#b4f0d3;color:#102f29;border-color:#b4f0d3;font-weight:650}input[type=range]{flex:1;min-width:150px;accent-color:#8be4c1}label{font-size:12px;color:#a8b8cd}#frameLabel{font-size:12px;font-variant-numeric:tabular-nums;min-width:90px}
+.note{font-size:12px;line-height:1.7;color:#a8b8cd;margin-top:16px}.meta{padding-top:20px;margin-top:20px;border-top:1px solid #3a4d64;font-size:12px;line-height:1.9;color:#a8b8cd}kbd{background:#293c53;border-radius:3px;padding:1px 4px}
+@media(max-width:760px){main{padding:24px 14px}h1{font-size:29px}.layout{grid-template-columns:1fr}canvas{height:390px}aside{display:flex;gap:16px;align-items:center;flex-wrap:wrap}.metric{margin:0}.label{margin:0}.meta{margin:0;padding:0;border:0}}
+</style>
+</head>
+<body><main>
+<div class="eyebrow">AutoRob / Motion Planning / Stage 1</div>
+<h1>Two trees. One connected path.</h1>
+<p class="subtitle">Inspect a deterministic Rust RRT-Connect run in the X–Z plane. Replay the recorded search, one bounded tick at a time.</p>
+<div class="layout">
+<section class="plot" aria-label="Search trees and highlighted solution"><canvas id="canvas" role="img" aria-label="2D world with two search trees and a highlighted collision-free path"></canvas></section>
+<aside><span id="status" class="tag"></span><div><div id="nodes" class="metric"></div><div class="label">vertices explored</div></div><div><div id="length" class="metric"></div><div class="label">solution length</div></div>
+<div><div class="legend"><span class="dot" style="background:#4679da"></span>Start tree</div><div class="legend"><span class="dot" style="background:#d98436"></span>Goal tree</div><div class="legend"><span class="dot" style="background:#10866a"></span>Connected path</div></div>
+<div class="meta" id="meta"></div></aside>
+</div>
+<div class="controls">
+<button id="replay">Replay search</button><button id="play">Play</button><button id="previous" aria-label="Previous tick">← Step</button><button id="next" aria-label="Next tick">Step →</button>
+<input id="timeline" type="range" aria-label="Search tick" min="0" value="0"><span id="frameLabel"></span>
+<label for="speed">Speed</label><select id="speed"><option value="2">2 ticks/s</option><option value="10" selected>10 ticks/s</option><option value="50">50 ticks/s</option></select>
+</div>
+<p class="note">Blue and orange edges are accepted, collision-checked tree edges. The green solution appears after reconstruction finishes. <kbd>←</kbd> / <kbd>→</kbd> step; <kbd>Space</kbd> plays or pauses.<br>This is a replay of Rust output, not a browser planner or course service/action. Circular obstacles represent a point-robot fixture; the robot model is not simulated here.</p>
+</main>
+<script>
+"use strict";
+const data=/*TRACE_DATA*/null;
+if(!data)throw Error("Generate this viewer with the Rust rrt2d example.");
+const $=id=>document.getElementById(id),canvas=$("canvas"),ctx=canvas.getContext("2d"),timeline=$("timeline");
+let index=data.frames.length-1,playing=false,timer=null;
+timeline.max=String(data.frames.length-1);
+const pathLength=data.path?data.path.slice(1).reduce((sum,p,i)=>sum+Math.hypot(p[0]-data.path[i][0],p[1]-data.path[i][1]),0):null;
+const maxStep=data.path?data.path.slice(1).reduce((max,p,i)=>Math.max(max,Math.hypot(p[0]-data.path[i][0],p[1]-data.path[i][1])),0):null;
+function render(){
+ const frame=data.frames[index],box=canvas.getBoundingClientRect(),dpr=window.devicePixelRatio||1;
+ canvas.width=Math.round(box.width*dpr);canvas.height=Math.round(box.height*dpr);ctx.setTransform(dpr,0,0,dpr,0,0);
+ const w=box.width,h=box.height,pad=43,dx=data.world.max[0]-data.world.min[0],dz=data.world.max[1]-data.world.min[1],scale=Math.min((w-pad*2)/dx,(h-pad*2)/dz),left=(w-dx*scale)/2,top=(h-dz*scale)/2;
+ const xy=p=>[left+(p[0]-data.world.min[0])*scale,top+(data.world.max[1]-p[1])*scale];
+ function line(a,b,color,width){ctx.beginPath();ctx.moveTo(...xy(a));ctx.lineTo(...xy(b));ctx.strokeStyle=color;ctx.lineWidth=width;ctx.stroke()}
+ function dot(p,r,color){ctx.beginPath();ctx.arc(...xy(p),r,0,Math.PI*2);ctx.fillStyle=color;ctx.fill()}
+ ctx.fillStyle="#f5f8fc";ctx.fillRect(0,0,w,h);ctx.strokeStyle="#e0e7f0";ctx.lineWidth=1;
+ for(let k=0;k<=10;k++){let x=left+dx*scale*k/10,y=top+dz*scale*k/10;ctx.beginPath();ctx.moveTo(x,top);ctx.lineTo(x,top+dz*scale);ctx.moveTo(left,y);ctx.lineTo(left+dx*scale,y);ctx.stroke()}
+ ctx.strokeStyle="#9cabc0";ctx.strokeRect(left,top,dx*scale,dz*scale);
+ ctx.save();ctx.beginPath();ctx.rect(left,top,dx*scale,dz*scale);ctx.clip();
+ for(const obstacle of data.world.disks){ctx.beginPath();ctx.arc(...xy(obstacle.center),obstacle.radius*scale,0,Math.PI*2);ctx.fillStyle="#d9e1eb";ctx.fill();ctx.strokeStyle="#a9b8c9";ctx.stroke()}
+ data.trees.forEach((tree,t)=>{const nodes=tree.nodes.slice(0,frame.counts[t]),color=t===0?"#4679da":"#d98436";for(const node of nodes)if(node.parent!==null)line(nodes[node.parent].point,node.point,color,1.3);for(const node of nodes)dot(node.point,2,color)});
+ const solved=frame.status==="Solved";
+ if(solved&&data.path){for(let i=1;i<data.path.length;i++)line(data.path[i-1],data.path[i],"#10866a",4);for(const point of data.path)dot(point,2.5,"#10866a")}
+ dot(data.start,6,"#284e9b");dot(data.goal,6,"#bd5f19");ctx.restore();
+ ctx.fillStyle="#40536c";ctx.font="12px system-ui";ctx.fillText("+X →",left+dx*scale-31,top+dz*scale+24);ctx.fillText("+Z ↑",left-34,top+7);
+ const start=xy(data.start),goal=xy(data.goal);ctx.fillText("START",Math.max(left,start[0]-19),start[1]+23);ctx.fillText("GOAL",Math.min(left+dx*scale-35,goal[0]-16),goal[1]+23);
+ $("status").textContent=frame.status.startsWith("Exhausted")?"Budget exhausted":solved?"Path connected":"Searching";
+ $("nodes").textContent=String(frame.counts[0]+frame.counts[1]);$("length").textContent=solved&&pathLength!==null?pathLength.toFixed(2):"—";
+ $("meta").textContent=`Scene: ${data.scene} · Seed: ${data.seed}\nPhase: ${frame.phase}\nWork this tick: ${frame.work} / ${data.tick_budget}\nMax path step: ${solved&&maxStep!==null?maxStep.toFixed(3):"—"}`;$("meta").style.whiteSpace="pre-line";
+ timeline.value=String(index);$("frameLabel").textContent=`Tick ${index} / ${data.frames.length-1}`;$("previous").disabled=index===0;$("next").disabled=index===data.frames.length-1;$("play").textContent=playing?"Pause":"Play";
+}
+function pause(){playing=false;clearInterval(timer);timer=null}
+function play(){if(index===data.frames.length-1)index=0;pause();playing=true;timer=setInterval(()=>{if(index<data.frames.length-1)index++;if(index===data.frames.length-1)pause();render()},1000/Number($("speed").value));render()}
+$("replay").onclick=()=>{index=0;play()};$("play").onclick=()=>{if(playing){pause();render()}else play()};
+$("previous").onclick=()=>{pause();index=Math.max(0,index-1);render()};$("next").onclick=()=>{pause();index=Math.min(data.frames.length-1,index+1);render()};
+timeline.oninput=()=>{pause();index=Number(timeline.value);render()};$("speed").onchange=()=>{if(playing){const saved=index;play();index=saved;render()}};
+window.addEventListener("keydown",event=>{if(["INPUT","SELECT","BUTTON"].includes(document.activeElement.tagName))return;if(event.code==="Space"){event.preventDefault();$("play").click()}if(event.code==="ArrowLeft"){event.preventDefault();$("previous").click()}if(event.code==="ArrowRight"){event.preventDefault();$("next").click()}});
+window.addEventListener("resize",render);render();
+</script></body></html>

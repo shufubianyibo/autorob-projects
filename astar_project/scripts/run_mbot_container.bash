@@ -29,7 +29,12 @@ for _ in range(100):
 else:
     sys.exit('Planner did not become ready')
 PY
-python3 scripts/mbot_bridge.py "$@" &
+client_script=scripts/mbot_bridge.py
+if [[ "${1:-}" == "explore" ]]; then
+    client_script=scripts/mbot_explore.py
+    shift
+fi
+python3 "$client_script" "$@" &
 client_pid=$!
 status=0
 wait "$client_pid" || status=$?

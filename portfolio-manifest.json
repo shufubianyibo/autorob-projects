@@ -1,27 +1,12 @@
 [
   {
-    "name": "project4-student-kit",
-    "source_files": 33,
-    "source_lines_including_scaffolding": 5092,
-    "origin": null,
-    "snapshot_commit": null,
-    "file_count": 689
-  },
-  {
     "name": "astar_project",
-    "source_files": 31,
-    "source_lines_including_scaffolding": 4388,
+    "source_files": 34,
+    "source_lines_including_scaffolding": 5154,
     "origin": null,
     "snapshot_commit": null,
-    "file_count": 40
-  },
-  {
-    "name": "project3-student-kit",
-    "source_files": 64,
-    "source_lines_including_scaffolding": 5346,
-    "origin": null,
-    "snapshot_commit": null,
-    "file_count": 98
+    "file_count": 44,
+    "snapshot_date": "2026-12-02"
   },
   {
     "name": "pendularm_project",
@@ -29,6 +14,34 @@
     "source_lines_including_scaffolding": 5767,
     "origin": null,
     "snapshot_commit": null,
-    "file_count": 68
+    "file_count": 68,
+    "snapshot_date": "2026-12-02"
+  },
+  {
+    "name": "project3-student-kit",
+    "source_files": 69,
+    "source_lines_including_scaffolding": 5909,
+    "origin": null,
+    "snapshot_commit": null,
+    "file_count": 113,
+    "snapshot_date": "2026-12-02"
+  },
+  {
+    "name": "project4-student-kit",
+    "source_files": 33,
+    "source_lines_including_scaffolding": 5092,
+    "origin": null,
+    "snapshot_commit": null,
+    "file_count": 689,
+    "snapshot_date": "2026-12-02"
+  },
+  {
+    "name": "motion_planing",
+    "source_files": 24,
+    "source_lines_including_scaffolding": 4746,
+    "origin": null,
+    "snapshot_commit": null,
+    "file_count": 35,
+    "snapshot_date": "2026-12-02"
   }
 ]

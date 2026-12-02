@@ -218,10 +218,10 @@ class NavigationTests(unittest.TestCase):
         self.server = self.serve(handler, "127.0.0.1", 0)
         self.server_thread = threading.Thread(target=self.server.serve_forever)
         self.server_thread.start()
-        self.robot = bridge.MBot("127.0.0.1", self.server.socket.getsockname()[1], 0.2)
+        self.robot = bridge.MBot("127.0.0.1", self.server.socket.getsockname()[1], 2)
         self.args = SimpleNamespace(goal=self.goal, robot_radius=0.2, execute=True,
             planner_host="127.0.0.1", planner_port=9095, timeout=3,
-            navigation_timeout=0.15, poll_interval=0.01, goal_tolerance=0.05)
+            navigation_timeout=3, poll_interval=0.01, goal_tolerance=0.05)
 
     def tearDown(self):
         self.server.shutdown()
@@ -246,6 +246,27 @@ class NavigationTests(unittest.TestCase):
         bridge.navigate(self.args, self.robot)
         self.assertFalse(self.publications("CONTROLLER_PATH"))
 
+    def test_exploration_uses_real_cpp_planner_without_publishing(self):
+        sys.path.insert(0, str(ROOT / 'scripts'))
+        import mbot_explore
+        raw = [127 if x in (0,11) or y in (0,11) else 0 if x >= 9 else 255
+               for y in range(12) for x in range(12)]
+        self.map['cells'] = base64.b64encode(bytes(raw)).decode()
+        original = self.robot.request
+        def timestamped(channel, dtype):
+            return {**original(channel,dtype), 'utime': time.time_ns()//1000}
+        self.robot.request = timestamped
+        options = SimpleNamespace(robot_radius=0.2, sensor_range=1.5,
+            stale_timeout=10, max_duration=10, max_cycles=10, completion_scans=3,
+            poll_interval=0.01, scan_wait=0.01, strategy='gain', execute=False,
+            planner_host='127.0.0.1', planner_port=9095, timeout=3,
+            step_distance=0.5, segment_timeout=2, goal_tolerance=0.03)
+        events = []
+        self.assertEqual(mbot_explore.run(options,self.robot,events.append),0)
+        self.assertEqual(events[-1]['status'],'plan_only')
+        self.assertTrue(any(e['event']=='path' for e in events))
+        self.assertFalse(self.publications('CONTROLLER_PATH'))
+
     def test_unreachable_plan_never_publishes(self):
         raw = [0 if i % 12 == 5 else 255 for i in range(144)]
         self.map["cells"] = base64.b64encode(bytes(raw)).decode()
@@ -269,6 +290,7 @@ class NavigationTests(unittest.TestCase):
 
     def test_read_timeout_aborts(self):
         self.hang = True
+        self.robot.timeout = 0.1
         with self.assertRaises(TimeoutError):
             bridge.navigate(self.args, self.robot)
         self.assertFalse(self.publications("CONTROLLER_PATH"))
@@ -281,6 +303,7 @@ class NavigationTests(unittest.TestCase):
 
     def test_navigation_timeout_sends_stop(self):
         self.arrive = False
+        self.args.navigation_timeout = 0.15
         with self.assertRaisesRegex(TimeoutError, "navigation timed out"):
             bridge.navigate(self.args, self.robot)
         self.assertEqual(self.publications("MBOT_VEL_CMD")[0]["data"], {"vx": 0, "vy": 0, "wz": 0})
